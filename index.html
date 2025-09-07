@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CasaBudget — sencillo</title>
+  <link rel="stylesheet" href="styles.css"/>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CasaBudget">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+</head>
+<body>
+  <header>
+    <h1>CasaBudget</h1>
+    <div class="toolbar">
+      <button id="btnBackup">Exportar datos</button>
+      <input type="file" id="restoreFile" accept=".json" style="display:none"/>
+      <button id="btnRestore">Importar datos</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>1) Categorías & Presupuesto anual</h2>
+      <div class="flex">
+        <div class="flex-1">
+          <label>Nueva categoría</label>
+          <input id="newCat" placeholder="p. ej. Agua"/>
+          <button id="addCat">Añadir</button>
+
+          <table id="catTable">
+            <thead>
+              <tr><th>Categoría</th><th>Presupuesto anual (€)</th><th></th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="flex-1">
+          <p><strong>Nota:</strong> el presupuesto anual se reparte automáticamente en 12 meses.</p>
+          <p>Gastos en negativo (−45,20), ingresos en positivo.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>2) Movimientos</h2>
+      <div class="tabs">
+        <button class="tab active" data-tab="manual">Añadir manual</button>
+        <button class="tab" data-tab="import">Importar CSV banco</button>
+      </div>
+
+      <div class="tab-content active" id="manual">
+        <div class="grid">
+          <div>
+            <label>Fecha</label>
+            <input type="date" id="movDate"/>
+          </div>
+          <div>
+            <label>Categoría</label>
+            <select id="movCat"></select>
+          </div>
+          <div>
+            <label>Descripción</label>
+            <input id="movDesc" placeholder="p. ej. Recibo Agua"/>
+          </div>
+          <div>
+            <label>Importe (€)</label>
+            <input id="movAmt" type="number" step="0.01" placeholder="-45.20"/>
+          </div>
+        </div>
+        <button id="addMov">Guardar movimiento</button>
+
+        <table id="movTable">
+          <thead>
+            <tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Importe</th><th></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="tab-content" id="import">
+        <p>Sube el CSV semanal del banco. Detecta columnas (fecha, concepto, importe).</p>
+        <input type="file" id="csvFile" accept=".csv"/>
+        <div id="csvPreview"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>3) Resumen</h2>
+      <div class="grid-3">
+        <div class="kpi">
+          <div class="kpi-title">Mes actual</div>
+          <div class="kpi-value" id="kpiMes">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-title">Año actual</div>
+          <div class="kpi-value" id="kpiAnio">—</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-title">Vs. presupuesto (año)</div>
+          <div class="kpi-value" id="kpiVsPres">—</div>
+        </div>
+      </div>
+
+      <h3>Gasto/Ingreso por categoría (mes actual)</h3>
+      <table id="catMonthTable">
+        <thead><tr><th>Categoría</th><th>Real (€)</th><th>Objetivo mensual (€)</th><th>%</th></tr></thead>
+        <tbody></tbody>
+      </table>
+
+      <h3>Comparativa anual por meses</h3>
+      <canvas id="yearChart" width="900" height="300"></canvas>
+    </section>
+  </main>
+
+  <footer>
+    <small>Se guarda localmente. Usa “Exportar datos” para copia o mover a otro equipo.</small>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function() {
+        navigator.serviceWorker.register('service-worker.js');
+      });
+    }
+  </script>
+</body>
+</html>
