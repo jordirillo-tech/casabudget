@@ -1,11 +1,12 @@
 
-const CACHE_NAME = 'casabudget-cache-v1';
+const CACHE_NAME = 'casabudget-mensual-cache-v1';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
   './app.js',
   './manifest.webmanifest',
+  './assets/logo-default.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
   'https://cdn.jsdelivr.net/npm/chart.js'

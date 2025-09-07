@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>CasaBudget — sencillo</title>
+  <title>CasaBudget — mensual</title>
   <link rel="stylesheet" href="styles.css"/>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -12,43 +12,51 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
-  <header>
-    <h1>CasaBudget</h1>
-    <div class="toolbar">
-      <button id="btnBackup">Exportar datos</button>
-      <input type="file" id="restoreFile" accept=".json" style="display:none"/>
-      <button id="btnRestore">Importar datos</button>
+  <header class="app-header">
+    <div class="header-left">
+      <img id="logoImg" src="assets/logo-default.png" alt="Logo" class="logo"/>
+      <div class="header-date">Fecha: <span id="todaySpan">—</span></div>
+    </div>
+    <div class="header-right">
+      <button id="btnLogo" class="ghost small">Cargar logo</button>
+      <input type="file" id="logoFile" accept="image/*" style="display:none"/>
     </div>
   </header>
 
   <main>
     <section class="card">
-      <h2>1) Categorías & Presupuesto anual</h2>
+      <h2>1) Categorías & Presupuesto mensual</h2>
       <div class="flex">
         <div class="flex-1">
           <label>Nueva categoría</label>
-          <input id="newCat" placeholder="p. ej. Agua"/>
+          <input id="newCat" placeholder="p. ej. Hipoteca"/>
           <button id="addCat">Añadir</button>
+          <button id="btnExportTemplate" class="ghost">Descargar plantilla CSV (Detall)</button>
 
-          <table id="catTable">
+          <table id="catTable" class="scroll-x">
             <thead>
-              <tr><th>Categoría</th><th>Presupuesto anual (€)</th><th></th></tr>
+              <tr>
+                <th>Categoría</th>
+                <th>Ene</th><th>Feb</th><th>Mar</th><th>Abr</th><th>May</th><th>Jun</th>
+                <th>Jul</th><th>Ago</th><th>Sep</th><th>Oct</th><th>Nov</th><th>Dic</th>
+                <th></th>
+              </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
         <div class="flex-1">
-          <p><strong>Nota:</strong> el presupuesto anual se reparte automáticamente en 12 meses.</p>
-          <p>Gastos en negativo (−45,20), ingresos en positivo.</p>
+          <p><strong>Nota:</strong> presupuesto <u>mensual</u> por categoría (como tu Excel). Botón ⇄ copia enero a todos.</p>
+          <p>Gastos negativos, ingresos positivos.</p>
         </div>
       </div>
     </section>
 
     <section class="card">
-      <h2>2) Movimientos</h2>
+      <h2>2) Movimientos (Detall)</h2>
       <div class="tabs">
         <button class="tab active" data-tab="manual">Añadir manual</button>
-        <button class="tab" data-tab="import">Importar CSV banco</button>
+        <button class="tab" data-tab="import">Importar CSV (hoja Detall)</button>
       </div>
 
       <div class="tab-content active" id="manual">
@@ -58,7 +66,7 @@
             <input type="date" id="movDate"/>
           </div>
           <div>
-            <label>Categoría</label>
+            <label>Tipo / Categoría</label>
             <select id="movCat"></select>
           </div>
           <div>
@@ -69,54 +77,68 @@
             <label>Importe (€)</label>
             <input id="movAmt" type="number" step="0.01" placeholder="-45.20"/>
           </div>
+          <div>
+            <label>Comentarios</label>
+            <input id="movNotes" placeholder="opcional"/>
+          </div>
         </div>
         <button id="addMov">Guardar movimiento</button>
 
         <table id="movTable">
           <thead>
-            <tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Importe</th><th></th></tr>
+            <tr><th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Importe</th><th>Comentarios</th><th></th></tr>
           </thead>
           <tbody></tbody>
         </table>
       </div>
 
       <div class="tab-content" id="import">
-        <p>Sube el CSV semanal del banco. Detecta columnas (fecha, concepto, importe).</p>
+        <p>CSV columnas: <code>Data,Tipo,Descripción,Import,Comentaris,Mes</code>.</p>
         <input type="file" id="csvFile" accept=".csv"/>
         <div id="csvPreview"></div>
       </div>
     </section>
 
     <section class="card">
-      <h2>3) Resumen</h2>
+      <h2>3) Resumen del mes</h2>
+      <div class="toolbar">
+        <select id="yearSel"></select>
+        <select id="monthSel"></select>
+        <button id="btnBackup">Exportar datos</button>
+        <input type="file" id="restoreFile" accept=".json" style="display:none"/>
+        <button id="btnRestore">Importar datos</button>
+      </div>
       <div class="grid-3">
         <div class="kpi">
-          <div class="kpi-title">Mes actual</div>
+          <div class="kpi-title">Total Real (mes)</div>
           <div class="kpi-value" id="kpiMes">—</div>
         </div>
         <div class="kpi">
-          <div class="kpi-title">Año actual</div>
-          <div class="kpi-value" id="kpiAnio">—</div>
+          <div class="kpi-title">Presupuesto (mes)</div>
+          <div class="kpi-value" id="kpiPresMes">—</div>
         </div>
         <div class="kpi">
-          <div class="kpi-title">Vs. presupuesto (año)</div>
-          <div class="kpi-value" id="kpiVsPres">—</div>
+          <div class="kpi-title">Diferencia</div>
+          <div class="kpi-value" id="kpiDiff">—</div>
         </div>
       </div>
 
-      <h3>Gasto/Ingreso por categoría (mes actual)</h3>
+      <h3>Por categoría</h3>
       <table id="catMonthTable">
-        <thead><tr><th>Categoría</th><th>Real (€)</th><th>Objetivo mensual (€)</th><th>%</th></tr></thead>
+        <thead><tr><th>Categoría</th><th>Real (€)</th><th>Presupuesto (€)</th><th>%</th></tr></thead>
         <tbody></tbody>
       </table>
 
-      <h3>Comparativa anual por meses</h3>
+      <h3>Real vs Presupuesto · Año</h3>
       <canvas id="yearChart" width="900" height="300"></canvas>
     </section>
   </main>
 
-  <footer>
-    <small>Se guarda localmente. Usa “Exportar datos” para copia o mover a otro equipo.</small>
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <div class="footer-center">Contabilitat personal familia R&amp;Z</div>
+      <div class="footer-right">v1.0.0</div>
+    </div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

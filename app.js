@@ -1,20 +1,17 @@
-// Local-only budgeting app (PWA-ready)
-const KEY = 'casabudget.v1';
+// CasaBudget mensual con header/logo + footer azul
+const KEY = 'casabudget.mensual.v1';
+const LOGO_KEY = 'casabudget.logo';
+const VERSION = 'v1.0.0';
+
+const monthNames = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 
 const defaultState = {
   categories: [
-    { name: 'Agua', budgetYear: 200 },
-    { name: 'Luz', budgetYear: 600 },
-    { name: 'Gas', budgetYear: 400 },
-    { name: 'Supermercado', budgetYear: 3600 },
-    { name: 'Alquiler/Hipoteca', budgetYear: 8400 },
-    { name: 'Nóminas', budgetYear: 30000 },
-    { name: 'Transporte', budgetYear: 1200 },
-    { name: 'Internet/Móvil', budgetYear: 600 },
-    { name: 'Ocio', budgetYear: 1200 },
-    { name: 'Salud', budgetYear: 500 },
-    { name: 'Educación', budgetYear: 800 },
-    { name: 'Otros', budgetYear: 500 }
+    { name: 'Hipoteca', budget: [-1600,-1600,-1600,-1600,-1600,-1600,-1600,-1600,-1600,-1600,-1600,-1600] },
+    { name: 'Autònoms', budget: [-720,-720,-720,-720,-720,-720,-720,-720,-720,-720,-720,-720] },
+    { name: 'Cole', budget: [-250,-250,-250,-250,-250,-250,-250,-250,-250,-250,-250,-250] },
+    { name: 'Nóminas', budget: [3000,3000,3000,3000,3000,3000,3000,3000,3000,3000,3000,3000] },
+    { name: 'Otros', budget: [0,0,0,0,0,0,0,0,0,0,0,0] }
   ],
   movements: []
 };
@@ -44,12 +41,39 @@ function fmtMoney(v){
   return sign + abs.toFixed(2).replace('.', ',');
 }
 
-function byMonth(dateStr){
+function monthIndexFromDate(dateStr){
   const d = new Date(dateStr);
-  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+  return d.getMonth(); // 0..11
 }
 
 function currentYear(){ return new Date().getFullYear(); }
+function currentMonth(){ return new Date().getMonth(); } // 0..11
+
+// Header utils
+function setToday(){
+  const d = new Date();
+  const dd = String(d.getDate()).padStart(2,'0');
+  const mm = String(d.getMonth()+1).padStart(2,'0');
+  const yy = d.getFullYear();
+  document.getElementById('todaySpan').textContent = `${dd}/${mm}/${yy}`;
+}
+function initLogo(){
+  const dataUrl = localStorage.getItem(LOGO_KEY);
+  const img = document.getElementById('logoImg');
+  if(dataUrl){ img.src = dataUrl; }
+  document.getElementById('btnLogo').addEventListener('click', ()=> document.getElementById('logoFile').click());
+  document.getElementById('logoFile').addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      const dataUrl = reader.result;
+      localStorage.setItem(LOGO_KEY, dataUrl);
+      img.src = dataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 // UI hooks
 const catTbody = document.querySelector('#catTable tbody');
@@ -61,6 +85,27 @@ const addMovBtn = document.querySelector('#addMov');
 const movDate = document.querySelector('#movDate');
 const movDesc = document.querySelector('#movDesc');
 const movAmt = document.querySelector('#movAmt');
+const movNotes = document.querySelector('#movNotes');
+const yearSel = document.querySelector('#yearSel');
+const monthSel = document.querySelector('#monthSel');
+
+function initYM(){
+  const yNow = currentYear();
+  yearSel.innerHTML = '';
+  for(let y=yNow-2;y<=yNow+1;y++){
+    const opt = document.createElement('option'); opt.value=y; opt.textContent=y;
+    if(y===yNow) opt.selected=true;
+    yearSel.appendChild(opt);
+  }
+  monthSel.innerHTML='';
+  monthNames.forEach((m,idx)=>{
+    const opt = document.createElement('option'); opt.value=idx; opt.textContent=m;
+    if(idx===currentMonth()) opt.selected=true;
+    monthSel.appendChild(opt);
+  });
+  yearSel.addEventListener('change', renderAll);
+  monthSel.addEventListener('change', renderAll);
+}
 
 // Tabs
 document.querySelectorAll('.tab').forEach(btn => {
@@ -77,7 +122,7 @@ document.getElementById('btnBackup').addEventListener('click', ()=>{
   const blob = new Blob([JSON.stringify(state, null, 2)], {type: 'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'casabudget_backup.json';
+  a.download = 'casabudget_mensual_backup.json';
   a.click();
 });
 
@@ -102,6 +147,17 @@ document.getElementById('restoreFile').addEventListener('change', (e)=>{
   reader.readAsText(file);
 });
 
+// Template CSV
+document.getElementById('btnExportTemplate').addEventListener('click', ()=>{
+  const header = ['Data','Tipo','Descripción','Import','Comentaris','Mes'];
+  const csv = header.join(',') + '\n' + '2025-01-05,Hipoteca,Recibo enero,-1600,,1\n';
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Detall_template.csv';
+  a.click();
+});
+
 // Categories CRUD
 function renderCategories(){
   catTbody.innerHTML = '';
@@ -109,8 +165,8 @@ function renderCategories(){
   state.categories.forEach((c, idx)=>{
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${c.name}</td>
-      <td><input type="number" step="0.01" value="${c.budgetYear}" data-idx="${idx}" class="budget-input"/></td>
+      <td>${c.name}<br/><button class="month-copy" data-idx="${idx}">⇄ copiar a todos</button></td>
+      ${c.budget.map((v,i)=>`<td><input type="number" step="0.01" value="${v}" data-idx="${idx}" data-month="${i}" class="budget-input"/></td>`).join('')}
       <td><button data-idx="${idx}" class="del-cat">Eliminar</button></td>
     `;
     catTbody.appendChild(tr);
@@ -125,7 +181,8 @@ function renderCategories(){
   catTbody.querySelectorAll('.budget-input').forEach(inp=>{
     inp.addEventListener('change', e=>{
       const i = +e.target.dataset.idx;
-      state.categories[i].budgetYear = parseFloat(e.target.value || '0');
+      const m = +e.target.dataset.month;
+      state.categories[i].budget[m] = parseFloat(e.target.value || '0');
       save();
     });
   });
@@ -139,6 +196,14 @@ function renderCategories(){
       save();
     });
   });
+  catTbody.querySelectorAll('.month-copy').forEach(btn=>{
+    btn.addEventListener('click', e=>{
+      const i = +e.target.dataset.idx;
+      const first = state.categories[i].budget[0] || 0;
+      state.categories[i].budget = Array(12).fill(first);
+      save();
+    });
+  });
 }
 
 addCatBtn.addEventListener('click', ()=>{
@@ -148,7 +213,7 @@ addCatBtn.addEventListener('click', ()=>{
     alert('La categoría ya existe');
     return;
   }
-  state.categories.push({name, budgetYear: 0});
+  state.categories.push({name, budget: Array(12).fill(0)});
   newCatInput.value='';
   save();
 });
@@ -164,6 +229,7 @@ function renderMovements(){
       <td><span class="badge">${m.cat}</span></td>
       <td>${m.desc||''}</td>
       <td class="${m.amt<0?'negative':'positive'}">${fmtMoney(m.amt)}</td>
+      <td>${m.notes||''}</td>
       <td><button data-id="${m.id}" class="del-mov">🗑</button></td>
     `;
     movTbody.appendChild(tr);
@@ -184,17 +250,18 @@ addMovBtn.addEventListener('click', ()=>{
   const date = movDate.value;
   const cat = movCat.value;
   const desc = movDesc.value.trim();
+  const notes = movNotes.value.trim();
   const amt = parseFloat(movAmt.value||'0');
   if(!date || !cat || isNaN(amt)){
     alert('Completa fecha, categoría e importe');
     return;
   }
-  state.movements.push({ id: crypto.randomUUID(), date, cat, desc, amt });
-  movDesc.value=''; movAmt.value='';
+  state.movements.push({ id: crypto.randomUUID(), date, cat, desc, amt, notes });
+  movDesc.value=''; movAmt.value=''; movNotes.value='';
   save();
 });
 
-// CSV import
+// CSV import (Detall)
 document.getElementById('csvFile').addEventListener('change', (e)=>{
   const file = e.target.files[0];
   if(!file) return;
@@ -224,18 +291,22 @@ function parseCSV(text){
   return rows;
 }
 
-function guessColumns(header){
-  const map = {dateIdx: -1, descIdx: -1, amtIdx: -1};
-  header.forEach((h, i)=>{
-    const t = h.toLowerCase();
-    if(map.dateIdx===-1 && (t.includes('fecha') || t.includes('date') || t.includes('valor') || t.includes('operation'))){ map.dateIdx=i; }
-    if(map.descIdx===-1 && (t.includes('concepto') || t.includes('desc') || t.includes('description') || t.includes('detalle'))){ map.descIdx=i; }
-    if(map.amtIdx===-1 && (t.includes('importe') || t.includes('amount') || t.includes('cargo') || t.includes('abono') || t.includes('valor'))){ map.amtIdx=i; }
-  });
-  if(map.dateIdx===-1) map.dateIdx = 0;
-  if(map.descIdx===-1) map.descIdx = 1;
-  if(map.amtIdx===-1) map.amtIdx = 2;
-  return map;
+function headerIndexMap(header){
+  const find = (alts)=>{
+    for(const a of alts){
+      const idx = header.findIndex(h=> (h||'').toString().toLowerCase().includes(a));
+      if(idx>=0) return idx;
+    }
+    return -1;
+  };
+  return {
+    dateIdx: find(['data','fecha','date']),
+    typeIdx: find(['tipo','category','categoría']),
+    descIdx: find(['descr','descrip','concepto','descripcion','descripción']),
+    amtIdx: find(['import','importe','amount']),
+    notesIdx: find(['coment','notes']),
+    mesIdx: find(['mes','month'])
+  };
 }
 
 function normalizeDate(dstr){
@@ -253,16 +324,14 @@ function showCSVPreview(rows){
   const div = document.getElementById('csvPreview');
   if(rows.length===0){ div.innerHTML=''; return; }
   const header = rows[0];
-  const map = guessColumns(header);
+  const map = headerIndexMap(header.map(h=> (h||'')+'' ));
   const previewRows = rows.slice(1, Math.min(rows.length, 11));
   let html = '<table><thead><tr>';
   header.forEach(h=> html += `<th>${h}</th>`);
   html += '</tr></thead><tbody>';
-  previewRows.forEach(r=>{
-    html += '<tr>' + r.map(c=>`<td>${c}</td>`).join('') + '</tr>';
-  });
+  previewRows.forEach(r=>{ html += '<tr>' + r.map(c=>`<td>${c}</td>`).join('') + '</tr>'; });
   html += '</tbody></table>';
-  html += `<p>Detectado: Fecha = columna ${map.dateIdx+1}, Descripción = ${map.descIdx+1}, Importe = ${map.amtIdx+1}</p>`;
+  html += `<p class="small">Detectado → Fecha:${map.dateIdx+1}, Tipo:${map.typeIdx+1}, Descripción:${map.descIdx+1}, Importe:${map.amtIdx+1}, Comentarios:${map.notesIdx+1}, Mes:${map.mesIdx+1}</p>`;
   html += `<button id="btnDoImport">Importar ${rows.length-1} movimientos</button>`;
   div.innerHTML = html;
 
@@ -272,70 +341,75 @@ function showCSVPreview(rows){
       const r = rows[i];
       if(!r || r.length===0) continue;
       const date = normalizeDate(r[map.dateIdx]||'');
+      const cat = (r[map.typeIdx]||'Otros').trim() || 'Otros';
       const desc = (r[map.descIdx]||'').slice(0,200);
       let raw = (r[map.amtIdx]||'').replace(/\./g,'').replace(',','.');
       let amt = parseFloat(raw);
+      const notes = r[map.notesIdx]||'';
       if(isNaN(amt)) continue;
-      state.movements.push({ id: crypto.randomUUID(), date, cat: 'Otros', desc, amt });
+      if(!state.categories.find(c=>c.name.toLowerCase()===cat.toLowerCase())){
+        state.categories.push({name:cat, budget:Array(12).fill(0)});
+      }
+      state.movements.push({ id: crypto.randomUUID(), date, cat, desc, amt, notes });
       imported++;
     }
     save();
-    alert(`Importados ${imported} movimientos. Categoría asignada: "Otros" (puedes editar luego).`);
+    alert(`Importados ${imported} movimientos.`);
   });
 }
 
 // Summary
 function renderSummary(){
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = now.getMonth()+1;
-  const ym = y + '-' + String(m).padStart(2,'0');
+  const y = +yearSel.value;
+  const m = +monthSel.value; // 0..11
 
-  const sumMonth = state.movements.filter(x=> byMonth(x.date)===ym)
-    .reduce((acc,x)=> acc + x.amt, 0);
-  const sumYear = state.movements.filter(x=> new Date(x.date).getFullYear()===y)
-    .reduce((acc,x)=> acc + x.amt, 0);
-  const budgetYear = state.categories.reduce((acc,c)=> acc + (c.budgetYear||0), 0);
-  const vs = sumYear - budgetYear;
+  const sumMonth = state.movements.filter(x=> {
+      const d = new Date(x.date);
+      return d.getFullYear()===y && d.getMonth()===m;
+    }).reduce((acc,x)=> acc + x.amt, 0);
+
+  const presMes = state.categories.reduce((acc,c)=> acc + (c.budget[m]||0), 0);
+  const diff = sumMonth - presMes;
 
   document.getElementById('kpiMes').textContent = fmtMoney(sumMonth);
-  document.getElementById('kpiAnio').textContent = fmtMoney(sumYear);
-  const elVs = document.getElementById('kpiVsPres');
-  elVs.textContent = fmtMoney(vs);
-  elVs.className = 'kpi-value ' + (vs>0?'positive':'negative');
+  document.getElementById('kpiPresMes').textContent = fmtMoney(presMes);
+  const elDiff = document.getElementById('kpiDiff');
+  elDiff.textContent = fmtMoney(diff);
+  elDiff.className = 'kpi-value ' + (diff>0?'positive':'negative');
 
+  // por categoría (mes)
   const tbody = document.querySelector('#catMonthTable tbody');
   tbody.innerHTML='';
   state.categories.forEach(c=>{
     const real = state.movements
-      .filter(x=> x.cat===c.name && byMonth(x.date)===ym)
+      .filter(x=> {
+        const d = new Date(x.date);
+        return x.cat===c.name && d.getFullYear()===y && d.getMonth()===m;
+      })
       .reduce((a,x)=> a+x.amt, 0);
-    const objetivo = (c.budgetYear||0)/12;
+    const objetivo = c.budget[m]||0;
     const pct = objetivo!==0 ? (real/objetivo)*100 : 0;
     const tr = document.createElement('tr');
     tr.innerHTML = `<td>${c.name}</td><td>${fmtMoney(real)}</td><td>${fmtMoney(objetivo)}</td><td>${pct.toFixed(0)}%</td>`;
     tbody.appendChild(tr);
   });
 
-  const months = Array.from({length:12}, (_,i)=>String(i+1).padStart(2,'0'));
-  const seriesThis = months.map(mm=>{
-    const key = y + '-' + mm;
-    return state.movements.filter(x=> byMonth(x.date)===key).reduce((a,x)=> a+x.amt, 0);
-  });
-  const seriesPrev = months.map(mm=>{
-    const key = (y-1) + '-' + mm;
-    return state.movements.filter(x=> byMonth(x.date)===key).reduce((a,x)=> a+x.amt, 0);
-  });
+  // Chart: total real vs presupuesto por mes del año
+  const months = Array.from({length:12}, (_,i)=>i);
+  const realSeries = months.map(mm=> state.movements
+    .filter(x=>{ const d=new Date(x.date); return d.getFullYear()===y && d.getMonth()===mm; })
+    .reduce((a,x)=> a+x.amt,0));
+  const presSeries = months.map(mm=> state.categories.reduce((a,c)=> a+(c.budget[mm]||0),0));
 
   const ctx = document.getElementById('yearChart').getContext('2d');
   if(window._chart) window._chart.destroy();
   window._chart = new Chart(ctx, {
     type: 'line',
     data: {
-      labels: months.map(m=> `${m}/${String(y).slice(2)}`),
+      labels: monthNames,
       datasets: [
-        { label: `Año ${y}`, data: seriesThis },
-        { label: `Año ${y-1}`, data: seriesPrev }
+        { label: `Real ${y}`, data: realSeries },
+        { label: `Presupuesto ${y}`, data: presSeries }
       ]
     },
     options: { responsive: true, maintainAspectRatio: false }
@@ -348,4 +422,13 @@ function renderAll(){
   renderSummary();
 }
 
-renderAll();
+// init
+(function(){
+  // header
+  setToday();
+  initLogo();
+  // version in footer (already set in HTML as v1.0.0, but ensure const exists)
+  // selectors
+  initYM();
+  renderAll();
+})();
